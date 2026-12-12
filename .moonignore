@@ -1,0 +1,11 @@
+scripts/
+*_test.mbt
+*_wbtest.mbt
+*.py
+*.mf4
+*.log
+*.zip
+*.mbti
+_build/
+corpus/
+fixtures/

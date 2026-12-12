@@ -1,0 +1,8 @@
+_build/
+.mooncakes/
+.oracle/
+*.mf4
+*.zip
+*.log
+*.mbti
+__pycache__/
