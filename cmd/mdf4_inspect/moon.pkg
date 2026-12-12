@@ -1,0 +1,14 @@
+import {
+  "username/moonmdf4" @mdf,
+  "username/moonmdf4/conversion" @cc,
+  "username/moonmdf4/binary" @bin,
+  "username/moonmdf4/writer",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/string",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
