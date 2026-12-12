@@ -1,8 +1,8 @@
 import {
-  "username/moonmdf4" @mdf,
-  "username/moonmdf4/conversion" @cc,
-  "username/moonmdf4/binary" @bin,
-  "username/moonmdf4/writer",
+  "xujinyang/moonmdf4" @mdf,
+  "xujinyang/moonmdf4/conversion" @cc,
+  "xujinyang/moonmdf4/binary" @bin,
+  "xujinyang/moonmdf4/writer",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/hex",

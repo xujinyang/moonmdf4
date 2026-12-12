@@ -19,8 +19,8 @@ certification. In particular, 4.20 column storage and remote masters are out of 
 | Python oracle | offline subprocess test of Native only | — | — |
 
 The three counts are the **same tests** run on three targets, not 1,110 distinct cases.
-The total includes three executable Markdown examples. `username/moonmdf4` is a local
-development placeholder, **not** a published package.
+The total includes three executable Markdown examples. `xujinyang/moonmdf4` is a local
+source checkout, **not** yet a published registry package.
 
 ## Try it locally
 
@@ -50,7 +50,7 @@ with block and offset and exits 1. Usage and filesystem failures exit 2.
 
 ## Library entry points
 
-Import the root package as `@moonmdf4` and `username/moonmdf4/writer` as `@writer`.
+Import the root package as `@moonmdf4` and `xujinyang/moonmdf4/writer` as `@writer`.
 For a small `Bytes` value use `@moonmdf4.parse(bytes)`. For random access:
 
 ```moonbit

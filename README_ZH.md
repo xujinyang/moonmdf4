@@ -18,7 +18,7 @@ DBC 解包、加密附件解密和波形 GUI。不是完整标准合规验证器
 | Python 差分 | 离线调用 Native CLI | — | — |
 
 三端复跑同一套测试，不能相加当作独立用例；每端含 3 个 Markdown 示例。
-`username/moonmdf4` 是本地开发占位符，尚未发布。
+`xujinyang/moonmdf4` 为本地源码包，尚未发布到 registry。
 
 ## 本地试用
 

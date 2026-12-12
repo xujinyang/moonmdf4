@@ -100,11 +100,10 @@ and package audit. `scripts/vectors.py` prints the golden cases: 128 independent
 integer extractions, 64 zlib streams, 120 writer/reader combinations and 44 conversion
 cases. They are checked in as four `verification/golden_*_test.mbt` files so tests need no Python.
 The other tests include malformed data, limits, Unicode, sparse reads and executable
-documentation. Run `moon test --target native --package username/moonmdf4 --file README.mbt.md --deny-warn`
+documentation. Run `moon test --target native --package xujinyang/moonmdf4 --file README.mbt.md --deny-warn`
 for the three documentation tests. CI configuration is not evidence of a hosted run.
 
 `scripts/check_package.py` requires exact agreement of an explicit 29-file allowlist,
 the Moon list and the newly built ZIP, and compares each entry to disk. It also checks
-all targets and runs the Native documentation tests in a fresh extracted copy. A warning
-about the missing repository URL is expected until the owner sets the actual URL.
-Do not replace it with a fictitious address.
+all targets and runs the Native documentation tests in a fresh extracted copy. The `repository` field in `moon.mod` points to
+`https://github.com/xujinyang/moonmdf4` for the owner's public repository.

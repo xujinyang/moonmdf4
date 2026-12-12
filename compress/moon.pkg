@@ -1,4 +1,4 @@
 import {
-  "username/moonmdf4/binary" @bin,
+  "xujinyang/moonmdf4/binary" @bin,
   "moonbitlang/core/buffer",
 }

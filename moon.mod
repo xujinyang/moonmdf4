@@ -1,6 +1,8 @@
-name = "username/moonmdf4"
+name = "xujinyang/moonmdf4"
 
 version = "0.1.0"
+
+repository = "https://github.com/xujinyang/moonmdf4"
 
 license = "Apache-2.0"
 

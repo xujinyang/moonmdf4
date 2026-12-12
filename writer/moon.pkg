@@ -1,7 +1,7 @@
 import {
-  "username/moonmdf4/binary" @bin,
-  "username/moonmdf4/conversion" @cc,
-  "username/moonmdf4/compress",
+  "xujinyang/moonmdf4/binary" @bin,
+  "xujinyang/moonmdf4/conversion" @cc,
+  "xujinyang/moonmdf4/compress",
   "moonbitlang/core/buffer",
   "moonbitlang/core/encoding/utf8",
 }
