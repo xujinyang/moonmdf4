@@ -69,11 +69,11 @@ fn Requests::add(
         length: size,
       })
     } else if !self.compressed.contains(chunk.offset) {
-      guard chunk.size <= self.remaining.to_int64() &&
-        chunk.stored <= 268435456L else {
+      let charge = chunk.size.max(chunk.stored)
+      guard charge <= self.remaining.to_int64() else {
         raise @bin.Fault(chunk.offset, "DZ", "window budget")
       }
-      self.remaining -= chunk.size.to_int()
+      self.remaining -= charge.to_int()
       self.compressed[chunk.offset] = true
       self.parts.push({ offset: chunk.offset, length: chunk.stored.to_int(), })
     }
@@ -177,6 +177,7 @@ priv struct Window {
   plan : RangePlan
   parts : Array[Bytes]
   expanded : Map[Int64, Bytes]
+  room : Budget
 }
 
 ///|
@@ -229,6 +230,10 @@ fn Window::get(
       let bytes = match self.expanded.get(chunk.offset) {
         Some(cached) => cached
         None => {
+          guard chunk.size <= self.room.bytes.to_int64() else {
+            raise @bin.Fault(chunk.offset, "DZ", "probe expansion budget")
+          }
+          self.room.bytes -= chunk.size.to_int()
           let data = chunk.unpack(
             self.slice(chunk.offset, chunk.stored.to_int()),
           )
@@ -252,6 +257,16 @@ pub fn RangePlan::decode(
   self : RangePlan,
   parts : Array[Bytes],
 ) -> Array[Sample] raise @bin.MdfError {
+  self.resolve(parts, Map([]), budget(self.cap))
+}
+
+///|
+fn RangePlan::resolve(
+  self : RangePlan,
+  parts : Array[Bytes],
+  expanded : Map[Int64, Bytes],
+  room : Budget,
+) -> Array[Sample] raise @bin.MdfError {
   guard parts.length() == self.requests.length() else {
     raise @bin.Fault(self.channel.address, "CN", "range count mismatch")
   }
@@ -261,8 +276,7 @@ pub fn RangePlan::decode(
       raise @bin.Fault(request.offset, "DT", "short range")
     }
   }
-  let window : Window = { plan: self, parts, expanded: Map([]), }
-  let room = budget(self.cap)
+  let window : Window = { plan: self, parts, expanded, room, }
   let empty : @bin.View = { data: b"", tag: "SD", base: 0L, }
   Array::makei(self.count, index => {
     let pos = (self.start + index).to_int64() * self.stride.to_int64()
@@ -278,4 +292,127 @@ pub fn RangePlan::decode(
     }
     self.channel.sample(field, empty, invalid, room)
   })
+}
+
+///|
+pub fn RangePlan::read(
+  self : RangePlan,
+  read : Reader,
+) -> Array[Sample] raise @bin.MdfError {
+  self.decode(self.requests.map(item => read(item.offset, item.length)))
+}
+
+///|
+priv struct TimeAxis {
+  meta : Index
+  master : Channel
+  occurrence : Int32
+  cycles : Int32
+  read : Reader
+  packed : Map[(Int64, Int32), Bytes]
+  expanded : Map[Int64, Bytes]
+  room : Budget
+  mut remaining : Int32
+}
+
+///|
+fn TimeAxis::lower(
+  self : TimeAxis,
+  target : Double,
+) -> Int32 raise @bin.MdfError {
+  let mut lo = 0
+  let mut hi = self.cycles
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    let probe = self.meta.plan(
+      self.master.name,
+      start=mid,
+      count=1,
+      occurrence=self.occurrence,
+    )
+    let parts = []
+    for request in probe.requests {
+      let key = (request.offset, request.length)
+      if self.packed.get(key) is Some(bytes) {
+        parts.push(bytes)
+        continue
+      }
+      guard request.length <= self.remaining else {
+        raise @bin.Fault(request.offset, "DT", "time probe budget")
+      }
+      self.remaining -= request.length
+      let bytes = (self.read)(request.offset, request.length)
+      self.packed[key] = bytes
+      parts.push(bytes)
+    }
+    let sample = probe.resolve(parts, self.expanded, self.room)[0]
+    let stamp = match sample.physical {
+      Real(value) => value
+      Signed(value) => value.to_double()
+      Unsigned(value) => value.to_double()
+      _ => raise @bin.Fault(self.master.address, "CN", "non-numeric time")
+    }
+    guard !sample.invalid && stamp.is_finite() else {
+      raise @bin.Fault(self.master.address, "CN", "invalid time sample")
+    }
+    if stamp < target {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+///|
+pub fn Index::time_plan(
+  self : Index,
+  name : String,
+  from~ : Double,
+  until~ : Double,
+  read : Reader,
+  occurrence~ : Int32 = 0,
+) -> RangePlan raise @bin.MdfError {
+  guard from.is_finite() && until.is_finite() && from <= until else {
+    raise @bin.Fault(64L, "HD", "invalid time window")
+  }
+  let selected = self.plan(name, start=0, count=0, occurrence~).channel
+  let occurrences = Map([])
+  for data in self.data {
+    for group in data.groups {
+      let mut master = None
+      let mut matched = false
+      for channel in group.channels {
+        let prior = occurrences.get(channel.name).unwrap_or(0)
+        if channel.kind == 2 && channel.sync == 1 {
+          master = Some((channel, prior))
+        }
+        if channel.address == selected.address {
+          matched = true
+        }
+        occurrences[channel.name] = prior + 1
+      }
+      if !matched {
+        continue
+      }
+      guard master is Some((clock, prior)) else {
+        raise @bin.Fault(group.address, "CG", "time master required")
+      }
+      let axis : TimeAxis = {
+        meta: self,
+        master: clock,
+        occurrence: prior,
+        cycles: group.cycles,
+        read,
+        packed: Map([]),
+        expanded: Map([]),
+        room: budget(self.limits),
+        remaining: self.limits.output,
+      }
+      let start = axis.lower(from)
+      let stop = axis.lower(until)
+      return self.plan(name, start~, count=stop - start, occurrence~)
+    }
+  }
+  raise @bin.Fault(selected.address, "CN", "no time master")
 }

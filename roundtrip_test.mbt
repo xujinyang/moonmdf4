@@ -23,6 +23,61 @@ fn measurement(storage : @writer.Storage) -> Bytes raise @bin.MdfError {
 }
 
 ///|
+test "physical time probes use half-open bounds and share a DZ" {
+  for mode in [@writer.Plain, Zlib, Transposed] {
+    let file = measurement(mode)
+    let read = @moonmdf4.memory(file)
+    let meta = @moonmdf4.index(file.length().to_int64(), read)
+    let mut calls = 0
+    let plan = meta.time_plan("V", from=0.5, until=1.0, (at, size) => {
+      calls += 1
+      read(at, size)
+    })
+    assert_eq(plan.start, 1)
+    assert_eq(plan.count, 1)
+    assert_true(plan.read(read)[0].physical == Real(1.0))
+    if !(mode is Plain) {
+      assert_eq(calls, 1)
+    }
+  }
+}
+
+///|
+test "a sparse DT above 4 GiB needs no file-sized buffer" {
+  let file = measurement(Plain)
+  let original = @moonmdf4.memory(file)
+  let meta = @moonmdf4.index(file.length().to_int64(), original)
+  let group = meta.data[0]
+  let remote = 4294967552L
+  let original_dt = group.chunks[0].offset - 24L
+  let mut payload_reads = 0
+  let sparse : @moonmdf4.Reader = (offset, size) => {
+    if offset >= remote {
+      if offset >= remote + 24L {
+        payload_reads += size
+      }
+      return original(original_dt + (offset - remote), size)
+    }
+    let bytes = original(offset, size)
+    let link = group.address + 40L - offset
+    Bytes::makei(size, index => {
+      let shift = index.to_int64() - link
+      if shift >= 0L && shift < 8L {
+        (remote >> (shift.to_int() * 8)).to_int().to_byte()
+      } else {
+        bytes[index]
+      }
+    })
+  }
+  let catalog = @moonmdf4.index(remote + 57L, sparse)
+  assert_eq(payload_reads, 0)
+  let plan = catalog.plan("V", start=2, count=1)
+  assert_eq(plan.ranges()[0].offset, remote + 54L)
+  assert_true(plan.read(sparse)[0].physical == Real(5.0))
+  assert_eq(payload_reads, 2)
+}
+
+///|
 test "three storage modes and exact sparse windows" {
   for mode in [@writer.Plain, Zlib, Transposed] {
     let data = measurement(mode)
