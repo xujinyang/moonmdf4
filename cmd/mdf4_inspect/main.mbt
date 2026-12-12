@@ -173,6 +173,20 @@ async fn main {
   try {
     match @env.args()[1:] {
       ["inspect", path] => emit(describe(metadata(path)))
+      ["dump-window", path, name, "--start", start, "--count", count] => {
+        let plan = metadata(path).plan(
+          name,
+          start=@string.parse_int(start),
+          count=@string.parse_int(count),
+        )
+        let file = @fs.open(path, mode=ReadOnly)
+        defer file.close()
+        let parts = []
+        for request in plan.ranges() {
+          parts.push(file.at(request.offset).read_exactly(request.length))
+        }
+        emit({ "samples": plan.decode(parts).map(sample_json) })
+      }
       ["range-plan", path, name, "--start", start, "--count", count] => {
         let plan = metadata(path).plan(
           name,
@@ -198,7 +212,7 @@ async fn main {
         @fs.write_binary(path, demo(@string.parse_int(seed), mode))
       _ => {
         println(
-          "mdf4-inspect inspect|validate FILE / dump-channel FILE NAME [--format json|csv] / range-plan FILE NAME --start N --count M / write-demo OUT [SEED dt|dz|transpose]",
+          "mdf4-inspect inspect|validate FILE / dump-channel FILE NAME [--format json|csv] / range-plan|dump-window FILE NAME --start N --count M / write-demo OUT [SEED dt|dz|transpose]",
         )
         @env.exit(2)
       }

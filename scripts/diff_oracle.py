@@ -174,6 +174,8 @@ def compare(actual, expected, context):
         expected = expected.decode('utf-8')
     if isinstance(expected, (float, np.floating)):
         valid = isinstance(actual, (float, int)) and math.isclose(actual, expected, rel_tol=0, abs_tol=1e-6)
+        if valid:
+            COUNTS['read_max_abs_error'] = max(COUNTS['read_max_abs_error'], abs(actual - float(expected)))
     elif isinstance(expected, (int, np.integer)):
         valid = type(actual) is int and actual == int(expected)
     else:
@@ -209,6 +211,7 @@ def check_reader(path):
             require((cn.name, kind, cn.bit_count, cn.data_type) == (series['name'], series['cc'], series['width'], series['dtype']), path, cn.name, series['name'], kind)
             raw = oracle.get(group=gi, index=ci, raw=True, ignore_invalidation_bits=True)
             phys = oracle.get(group=gi, index=ci, raw=False, ignore_invalidation_bits=True)
+            require(raw.unit == series['unit'], path, cn.name, raw.unit, series['unit'])
             for row, (sample, original, converted) in enumerate(zip(series['samples'], raw.samples, phys.samples, strict=True)):
                 context = (path.name, gi, cn.name, row)
                 compare(sample['raw'], original, (*context, 'raw'))
@@ -217,6 +220,11 @@ def check_reader(path):
                 require(sample['invalid'] is invalid, context, 'invalidation')
                 COUNTS['invalid_flags'] += invalid
                 COUNTS['read_samples'] += 1
+            if cn.name == 'i2':
+                window = cli('dump-window', path, cn.name, '--start', 4, '--count', 24)
+                require(window['samples'] == series['samples'][4:28], path, 'sparse invalidation mismatch')
+                COUNTS['sparse_windows'] += 1
+                COUNTS['sparse_samples'] += len(window['samples'])
             COUNTS[f'cc_{kind}'] += 1
             COUNTS['read_channels'] += 1
     COUNTS['read_files'] += 1
@@ -226,6 +234,14 @@ def check_reader(path):
 def check_writer(path, seed):
     mode = ('dt', 'dz', 'transpose')[seed % 3]
     cli('write-demo', path, seed, mode)
+    data = path.read_bytes()
+    dg = link(data, 64, 0)
+    for _ in range(2):
+        block = link(data, dg, 2)
+        require(data[block:block + 4] == (b'##DT' if mode == 'dt' else b'##DZ'), path, mode)
+        if mode != 'dt':
+            require(data[block + 26] == int(mode == 'transpose'), path, 'zip type')
+        dg = link(data, dg, 0)
     with MDF(path) as oracle:
         require(oracle.version == '4.10' and len(oracle.groups) == 2 and oracle.file_history, path)
         for gi, group in enumerate(oracle.groups):
@@ -257,6 +273,7 @@ def check_writer(path, seed):
                 np.testing.assert_array_equal(raw.samples, values)
                 np.testing.assert_array_equal(raw.timestamps, ticks / 128)
                 np.testing.assert_allclose(phys.samples, expected, rtol=0, atol=1e-6)
+                COUNTS['write_max_abs_error'] = max(COUNTS['write_max_abs_error'], float(np.max(np.abs(phys.samples - expected))))
                 COUNTS['write_channels'] += 1
                 COUNTS['write_samples'] += rows
     COUNTS['write_files'] += 1
