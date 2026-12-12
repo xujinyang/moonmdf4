@@ -4,6 +4,7 @@ import hashlib
 import os
 import stat
 import subprocess
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -59,6 +60,12 @@ def main():
             if (source.is_symlink() or source.resolve() != source or stat.S_ISLNK(item.external_attr >> 16)
                     or item.file_size != source.stat().st_size or bundle.read(item) != source.read_bytes()):
                 raise SystemExit(f'Unsafe or changed entry {item.filename}')
+        sandbox = ROOT / '.oracle'
+        sandbox.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='package-check-', dir=sandbox) as directory:
+            bundle.extractall(directory)
+            subprocess.run(['moon', 'check', '--target', 'all', '--deny-warn'], cwd=directory, check=True)
+            subprocess.run(['moon', 'test', '--target', 'native', '--deny-warn'], cwd=directory, check=True)
     print(f'PASS list={len(names)} zip={len(EXPECTED)} bytes={archive.stat().st_size} '
           f'sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}')
 

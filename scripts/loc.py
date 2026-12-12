@@ -13,7 +13,7 @@ for path in paths:
     if path.endswith('_bench_test.mbt'):
         bucket = 'benchmark'
     elif path.endswith(('_test.mbt', '_wbtest.mbt')):
-        bucket = 'golden tests' if path.startswith('golden_') else 'other tests'
+        bucket = 'golden tests' if Path(path).name.startswith('golden_') else 'other tests'
     elif path.endswith('.mbt'):
         bucket = 'native CLI' if path.startswith('cmd/') else 'portable core'
     elif path.endswith('.py'):

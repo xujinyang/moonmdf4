@@ -1,4 +1,5 @@
 scripts/
+verification/
 *_test.mbt
 *_wbtest.mbt
 *.py

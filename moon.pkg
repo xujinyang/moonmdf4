@@ -7,9 +7,6 @@ import {
 
 import {
   "username/moonmdf4/writer",
-  "username/moonmdf4/compress",
-  "moonbitlang/core/encoding/hex",
-  "moonbitlang/core/bench",
   "username/moonmdf4/conversion" @cc,
   "username/moonmdf4/binary" @bin,
 } for "test"

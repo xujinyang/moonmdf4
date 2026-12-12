@@ -2,7 +2,3 @@ import {
   "username/moonmdf4/binary" @bin,
   "moonbitlang/core/buffer",
 }
-
-import {
-  "moonbitlang/core/encoding/hex",
-} for "test"

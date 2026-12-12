@@ -1,7 +1,7 @@
 # Native microbenchmarks
 
 Run `moon bench --target native --release` from the checkout. The measured source
-is `throughput_bench_test.mbt`; `bench.keep` consumes results. File generation,
+is `verification/throughput_bench_test.mbt`; `bench.keep` consumes results. File generation,
 hex decoding and rule construction are outside the timed closures. No external
 oracle, network, JSON export or disk access is timed.
 

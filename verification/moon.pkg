@@ -1,0 +1,9 @@
+import {
+  "username/moonmdf4",
+  "username/moonmdf4/writer",
+  "username/moonmdf4/compress",
+  "username/moonmdf4/conversion" @cc,
+  "username/moonmdf4/binary" @bin,
+  "moonbitlang/core/encoding/hex",
+  "moonbitlang/core/bench",
+} for "test"
