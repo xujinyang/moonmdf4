@@ -1,0 +1,46 @@
+name: MoonMDF4
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [native, wasm-gc, js]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.14.0'
+          package-manager-cache: false
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          install -Dm755 "$(command -v node)" "$HOME/.local/bin/node"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Compile and test
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$HOME/.moon/bin:$PATH"
+          test "$(command -v node)" = "$HOME/.local/bin/node"
+          "$HOME/.local/bin/node" --version | grep '^v22\.'
+          moon version --all
+          moon fmt --check
+          moon check --target all --deny-warn
+          moon test --target ${{ matrix.target }} --deny-warn
+      - name: Native interoperability and package audit
+        if: matrix.target == 'native'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$HOME/.local/share/mdf-oracle"
+          py="$HOME/.local/share/mdf-oracle/bin/python"
+          "$py" -m pip install asammdf==8.8.35
+          scripts/build-cli.sh
+          "$py" scripts/diff_oracle.py
+          python3 scripts/check_package.py
